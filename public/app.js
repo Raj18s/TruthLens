@@ -621,7 +621,7 @@ function Workspace() {
   const [username,setUser] = useState(undefined), [error,setError] = useState("");
   async function restore(){
     try { const session=await api("/api/session"); setUser(session.username); setError(""); }
-    catch(err){setError("Unable to reach the local workspace.");}
+    catch(err){setError(err instanceof TypeError ? "Unable to connect to TruthLens. Check your connection and retry." : err.message);}
   }
   useEffect(()=>{restore(); const expired=()=>setUser(null); window.addEventListener("session-expired",expired);return()=>window.removeEventListener("session-expired",expired)},[]);
   async function logout(){
@@ -629,7 +629,7 @@ function Workspace() {
     catch(err){setError("Sign-out failed. Please try again.");}
   }
   return h(React.Fragment,null,error && h("div",{role:"alert",className:"connectionError"},error," ",h("button",{onClick:restore},"Retry connection")),
-    username===undefined ? h("main",null,"Opening workspace…") :
+    username===undefined ? (error ? null : h("main",null,"Opening workspace…")) :
     username ? h(App,{username,signOut:logout}) : h(Access,{onSuccess:setUser}));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(h(Workspace));

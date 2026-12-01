@@ -44,31 +44,43 @@ if torch is not None:
     torch.set_num_threads(min(4, os.cpu_count() or 1))
 app = FastAPI(title="TruthLens")
 hosted = bool(os.getenv("VERCEL"))
-if hosted and not os.getenv("DATABASE_URL"):
-    raise RuntimeError("Configure DATABASE_URL for hosted PostgreSQL.")
+database_url = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL")
 hosts = ["localhost", "127.0.0.1"]
 if hosted:
     hosts += ["*.vercel.app"] + [h.strip() for h in os.getenv("TRUTHLENS_HOSTS", "").split(",") if h.strip()]
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 model_lock = Lock()
 workspace_id = ContextVar("workspace_id")
-parameter = "%s" if os.getenv("DATABASE_URL") else "?"
+parameter = "%s" if database_url else "?"
 
 
 def connection():
-    if os.getenv("DATABASE_URL"):
+    if database_url:
         import psycopg
-        return psycopg.connect(os.environ["DATABASE_URL"])
+        return psycopg.connect(database_url, connect_timeout=6)
     return sqlite3.connect(ROOT / "history.sqlite3")
 
 
-with closing(connection()) as db:
-    db.execute("CREATE TABLE IF NOT EXISTS workspaces (id TEXT PRIMARY KEY)")
-    db.execute("CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, workspace TEXT NOT NULL REFERENCES workspaces(id), created TEXT NOT NULL, report TEXT NOT NULL)")
-    db.execute("CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, digest TEXT NOT NULL)")
-    db.execute("CREATE TABLE IF NOT EXISTS sessions (digest TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), expires BIGINT NOT NULL)")
-    db.execute("CREATE TABLE IF NOT EXISTS administrators (account_id TEXT PRIMARY KEY REFERENCES accounts(id))")
-    db.commit()
+schema_lock = Lock()
+schema_ready = False
+
+
+def ensure_schema():
+    global schema_ready
+    with schema_lock:
+        if schema_ready:
+            return
+        with closing(connection()) as db:
+            if database_url:
+                db.execute("SELECT pg_advisory_xact_lock(1179565123)")
+            db.execute("CREATE TABLE IF NOT EXISTS workspaces (id TEXT PRIMARY KEY)")
+            db.execute("CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, workspace TEXT NOT NULL REFERENCES workspaces(id), created TEXT NOT NULL, report TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, digest TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS sessions (digest TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), expires BIGINT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS administrators (account_id TEXT PRIMARY KEY REFERENCES accounts(id))")
+            db.commit()
+        schema_ready = True
+
 
 COOKIE = "truthlens_session"
 LIFETIME = 7 * 86400
@@ -148,6 +160,13 @@ async def authenticate(request: Request, call_next):
     path = request.url.path
     if not path.startswith("/api/"):
         return await call_next(request)
+    if hosted and not database_url:
+        return JSONResponse({"detail": "Workspace setup is incomplete. Connect PostgreSQL, set DATABASE_URL in Vercel, and redeploy."}, 503, headers={"Cache-Control":"no-store"})
+    if not schema_ready:
+        try:
+            await run_in_threadpool(ensure_schema)
+        except Exception:
+            return JSONResponse({"detail":"The workspace database is unavailable. Check its connection and permissions, then retry."}, 503, headers={"Cache-Control":"no-store"})
     origin = request.headers.get("origin")
     if request.method == "POST" and origin and origin != (("https://" + request.headers.get("host", "")) if hosted else str(request.base_url).rstrip("/")):
         return JSONResponse({"detail":"Invalid request origin."}, 403)
@@ -174,7 +193,7 @@ async def authenticate(request: Request, call_next):
 def storage():
     with closing(connection()) as db:
         admin = bool(query(db, "SELECT 1 FROM administrators WHERE account_id=?", (workspace_id.get(),)).fetchone())
-    return {"database": "PostgreSQL" if os.getenv("DATABASE_URL") else "SQLite", "admin":admin, "imageLimitMb":4 if hosted else 8}
+    return {"database": "PostgreSQL" if database_url else "SQLite", "admin":admin, "imageLimitMb":4 if hosted else 8}
 
 
 @app.get("/api/admin/overview")
