@@ -1,0 +1,8 @@
+beautifulsoup4==4.15.0
+fastapi==0.165.0
+numpy==2.5.5
+pillow==13.0.0
+psycopg==3.3.9
+psycopg-binary==3.3.9
+safetensors==0.8.0
+tokenizers==0.22.2

@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite*
+*.log
+.env
+.env.*
+.vercel/
+data/
+models/**/*.bin
+models/**/*.safetensors
+*.zip

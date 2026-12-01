@@ -1,0 +1,62 @@
+[
+  {
+    "kind": "news",
+    "title": "Library extends weekend opening hours",
+    "risk": 13
+  },
+  {
+    "kind": "image",
+    "title": "Library reading room photograph",
+    "risk": 21
+  },
+  {
+    "kind": "news",
+    "title": "Unattributed quote in a campus newsletter",
+    "risk": 54
+  },
+  {
+    "kind": "image",
+    "title": "Campus event poster with an edited background",
+    "risk": 87
+  },
+  {
+    "kind": "news",
+    "title": "Museum announces a student exhibition",
+    "risk": 18
+  },
+  {
+    "kind": "image",
+    "title": "Night market scene with ambiguous reflections",
+    "risk": 51
+  },
+  {
+    "kind": "news",
+    "title": "Forwarded message about an invented school closure",
+    "risk": 94
+  },
+  {
+    "kind": "image",
+    "title": "Synthetic portrait for a design assignment",
+    "risk": 96
+  },
+  {
+    "kind": "news",
+    "title": "Conflicting dates in a bus timetable notice",
+    "risk": 48
+  },
+  {
+    "kind": "image",
+    "title": "Botanical garden reference photograph",
+    "risk": 17
+  },
+  {
+    "kind": "news",
+    "title": "Fabricated announcement about free festival passes",
+    "risk": 89
+  },
+  {
+    "kind": "image",
+    "title": "Composite skyline used in an art project",
+    "risk": 82
+  }
+]
